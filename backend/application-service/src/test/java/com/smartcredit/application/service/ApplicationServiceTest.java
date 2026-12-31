@@ -1,10 +1,12 @@
 package com.smartcredit.application.service;
 
+import com.smartcredit.application.dto.ApplicationDetailsResponse;
 import com.smartcredit.application.dto.ApplicationRequest;
 import com.smartcredit.application.dto.ApplicationResponse;
 import com.smartcredit.application.entity.CreditApplication;
 import com.smartcredit.application.entity.Customer;
 import com.smartcredit.application.exception.CustomerIdentityConflictException;
+import com.smartcredit.application.exception.ResourceNotFoundException;
 import com.smartcredit.application.repository.CreditApplicationRepository;
 import com.smartcredit.application.repository.CustomerRepository;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -134,6 +139,95 @@ class ApplicationServiceTest {
 
         assertThat(response.getApplicationId()).matches("^APP-[A-F0-9]{8}$");
         verify(creditApplicationRepository).save(any(CreditApplication.class));
+    }
+
+    @Test
+    void getApplicationById_ExistingApplication_ReturnsDetails() {
+        Customer customer = sampleCustomer();
+        CreditApplication application = sampleApplication(customer);
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(application));
+
+        ApplicationDetailsResponse response = applicationService.getApplicationById("APP-1001ABCD");
+
+        assertThat(response.getApplicationId()).isEqualTo("APP-1001ABCD");
+        assertThat(response.getCustomerId()).isEqualTo(101L);
+        assertThat(response.getCustomerName()).isEqualTo("Gowtham Yadav");
+        assertThat(response.getEmail()).isEqualTo("gowtham@example.com");
+        assertThat(response.getStatus()).isEqualTo("APPROVED");
+        assertThat(response.getCreditScore()).isEqualTo(500);
+        assertThat(response.getCardType()).isEqualTo("PLATINUM");
+        assertThat(response.getCreditLimit()).isEqualByComparingTo("40000.00");
+        assertThat(response.getCreatedAt()).isEqualTo(application.getCreatedAt());
+        assertThat(response.getUpdatedAt()).isEqualTo(application.getUpdatedAt());
+    }
+
+    @Test
+    void getApplicationById_MissingApplication_ThrowsNotFound() {
+        when(creditApplicationRepository.findByApplicationId("APP-MISSING")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> applicationService.getApplicationById("APP-MISSING"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("APP-MISSING");
+    }
+
+    @Test
+    void getApplicationsByCustomerEmail_ExistingCustomer_ReturnsApplications() {
+        Customer customer = sampleCustomer();
+        CreditApplication application = sampleApplication(customer);
+        when(customerRepository.findByEmailIgnoreCase("gowtham@example.com"))
+                .thenReturn(Optional.of(customer));
+        when(creditApplicationRepository.findByCustomerId(101L))
+                .thenReturn(List.of(application));
+
+        List<ApplicationDetailsResponse> responses = applicationService
+                .getApplicationsByCustomerEmail("  Gowtham@Example.COM ");
+
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).getApplicationId()).isEqualTo("APP-1001ABCD");
+        assertThat(responses.get(0).getCustomerName()).isEqualTo("Gowtham Yadav");
+        assertThat(responses.get(0).getCardType()).isEqualTo("PLATINUM");
+    }
+
+    @Test
+    void getApplicationsByCustomerEmail_MissingCustomer_ThrowsNotFound() {
+        when(customerRepository.findByEmailIgnoreCase("unknown@example.com"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> applicationService.getApplicationsByCustomerEmail("unknown@example.com"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("unknown@example.com");
+
+        verify(creditApplicationRepository, never()).findByCustomerId(any());
+    }
+
+    @Test
+    void getApplicationsByCustomerEmail_CustomerWithNoApplications_ReturnsEmptyList() {
+        Customer customer = sampleCustomer();
+        when(customerRepository.findByEmailIgnoreCase("gowtham@example.com"))
+                .thenReturn(Optional.of(customer));
+        when(creditApplicationRepository.findByCustomerId(101L))
+                .thenReturn(Collections.emptyList());
+
+        List<ApplicationDetailsResponse> responses = applicationService
+                .getApplicationsByCustomerEmail("gowtham@example.com");
+
+        assertThat(responses).isEmpty();
+    }
+
+    private CreditApplication sampleApplication(Customer customer) {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 31, 12, 0);
+        return CreditApplication.builder()
+                .id(1L)
+                .applicationId("APP-1001ABCD")
+                .customer(customer)
+                .status("APPROVED")
+                .creditScore(500)
+                .cardType("PLATINUM")
+                .creditLimit(new BigDecimal("40000.00"))
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
     }
 
     private ApplicationRequest sampleRequest() {

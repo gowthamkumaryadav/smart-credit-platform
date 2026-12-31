@@ -1,10 +1,12 @@
 package com.smartcredit.application.service;
 
+import com.smartcredit.application.dto.ApplicationDetailsResponse;
 import com.smartcredit.application.dto.ApplicationRequest;
 import com.smartcredit.application.dto.ApplicationResponse;
 import com.smartcredit.application.entity.CreditApplication;
 import com.smartcredit.application.entity.Customer;
 import com.smartcredit.application.exception.CustomerIdentityConflictException;
+import com.smartcredit.application.exception.ResourceNotFoundException;
 import com.smartcredit.application.repository.CreditApplicationRepository;
 import com.smartcredit.application.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +64,46 @@ public class ApplicationService {
                 .applicationId(savedApplication.getApplicationId())
                 .status(savedApplication.getStatus())
                 .message("Application submitted successfully")
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public ApplicationDetailsResponse getApplicationById(String applicationId) {
+        CreditApplication application = creditApplicationRepository.findByApplicationId(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Application not found with ID: " + applicationId
+                ));
+
+        Customer customer = application.getCustomer();
+        return toDetailsResponse(application, customer);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApplicationDetailsResponse> getApplicationsByCustomerEmail(String email) {
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        Customer customer = customerRepository.findByEmailIgnoreCase(normalizedEmail)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Customer not found with email: " + normalizedEmail
+                ));
+
+        List<CreditApplication> applications = creditApplicationRepository.findByCustomerId(customer.getId());
+        return applications.stream()
+                .map(application -> toDetailsResponse(application, customer))
+                .toList();
+    }
+
+    private ApplicationDetailsResponse toDetailsResponse(CreditApplication application, Customer customer) {
+        return ApplicationDetailsResponse.builder()
+                .applicationId(application.getApplicationId())
+                .customerId(customer.getId())
+                .customerName(customer.getFirstName() + " " + customer.getLastName())
+                .email(customer.getEmail())
+                .status(application.getStatus())
+                .creditScore(application.getCreditScore())
+                .cardType(application.getCardType())
+                .creditLimit(application.getCreditLimit())
+                .createdAt(application.getCreatedAt())
+                .updatedAt(application.getUpdatedAt())
                 .build();
     }
 
