@@ -1,17 +1,17 @@
-function App() {
-  return (
-    <main className="min-h-screen bg-slate-950 flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-5xl font-bold text-white">
-          Smart<span className="text-blue-400">Credit</span>
-        </h1>
-
-        <p className="mt-4 text-slate-400">
-          Intelligent Credit Card Management Platform
-        </p>
-      </div>
-    </main>
-  )
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import AppLayout from './components/AppLayout'
+import Home from './pages/Home'
+import ApplyCard from './pages/ApplyCard'
+import ApplicationStatus from './pages/ApplicationStatus'
+import Dashboard from './pages/Dashboard'
+import SetupPin from './pages/SetupPin'
+export default function App() {
+  return <BrowserRouter><Routes><Route element={<AppLayout/>}>
+    <Route index element={<Home/>}/>
+    <Route path="apply" element={<ApplyCard/>}/>
+    <Route path="status" element={<ApplicationStatus/>}/>
+    <Route path="dashboard" element={<Dashboard/>}/>
+    <Route path="pin" element={<SetupPin/>}/>
+    <Route path="*" element={<Navigate to="/" replace/>}/>
+  </Route></Routes></BrowserRouter>
 }
-
-export default App
