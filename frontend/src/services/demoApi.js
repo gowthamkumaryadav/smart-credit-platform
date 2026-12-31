@@ -38,3 +38,32 @@ export const demoApi={
   }
 }
 export const demoStore={load,save}
+
+Object.assign(demoApi,{
+  async claimCredentials(payload){
+    await sleep(300)
+    const records=load()
+    const r=records.find(record=>record.applicationId===payload.applicationId)
+    if(!r||decisionView(r).status!=='APPROVED')throw new Error('Approved application not found.')
+    const hash=await fingerprint(payload.identityDocumentType+':'+payload.identityDocumentNumber.toUpperCase())
+    if(hash!==r.identityHash)throw new Error('Identity document details do not match.')
+    if(r.credentialsClaimed)throw new Error('Initial credentials have already been claimed.')
+    const initialPin=String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0')
+    r.cardNumber='DEMO-'+r.applicationId.slice(0,8).toUpperCase()+'-'+r.maskedCardNumber.slice(-4)
+    r.pinHash=await fingerprint(r.cardNumber+':'+initialPin)
+    r.credentialsClaimed=true;save(records)
+    return {cardNumber:r.cardNumber,initialPin}
+  },
+  async changePin(payload){
+    await sleep(300)
+    const records=load(),r=records.find(record=>record.cardNumber===payload.cardNumber)
+    if(!r||!r.credentialsClaimed||r.pinChanged)throw new Error('Initial credentials are invalid or already used.')
+    const idHash=await fingerprint(payload.identityDocumentType+':'+payload.identityDocumentNumber.toUpperCase())
+    const pinHash=await fingerprint(r.cardNumber+':'+payload.initialPin)
+    if(idHash!==r.identityHash||pinHash!==r.pinHash)throw new Error('Card, PIN or identity details are incorrect.')
+    if(!/^\d{4}$/.test(payload.newPin)||payload.newPin!==payload.confirmPin||payload.newPin===payload.initialPin)throw new Error('New PIN is invalid.')
+    r.pinHash=await fingerprint(r.cardNumber+':'+payload.newPin)
+    r.pinChanged=true;r.audit=[{action:'PIN_CHANGED',timestamp:new Date().toISOString()}];save(records)
+    return {message:'PIN changed successfully'}
+  }
+})

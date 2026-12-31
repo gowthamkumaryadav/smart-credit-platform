@@ -19,3 +19,15 @@ export function validateStep(step,form) {
 export function applicationPayload(form) {
   return {...form,firstName:form.firstName.trim(),lastName:form.lastName.trim(),email:form.email.trim(),annualSalary:Number(form.annualSalary),existingCardCount:Number(form.existingCardCount),identityDocumentNumber:form.identityDocumentNumber.trim()}
 }
+
+export function validatePin(form){
+  const errors={}
+  if(!form.cardNumber.trim())errors.cardNumber='Enter your demonstration card number.'
+  if(!form.identityDocumentType)errors.identityDocumentType='Select an identity document type.'
+  if(!/^[A-Za-z0-9-]{4,30}$/.test(form.identityDocumentNumber.trim()))errors.identityDocumentNumber='Enter your application document number.'
+  if(!/^\d{4}$/.test(form.initialPin))errors.initialPin='Enter a four-digit initial PIN.'
+  if(!/^\d{4}$/.test(form.newPin))errors.newPin='Choose a four-digit PIN.'
+  else if(form.newPin===form.initialPin)errors.newPin='Choose a different PIN.'
+  if(form.confirmPin!==form.newPin||!/^\d{4}$/.test(form.confirmPin))errors.confirmPin='The two new PINs must match.'
+  return errors
+}
