@@ -5,14 +5,18 @@ import com.smartcredit.application.dto.ApplicationRequest;
 import com.smartcredit.application.dto.ApplicationResponse;
 import com.smartcredit.application.entity.CreditApplication;
 import com.smartcredit.application.entity.Customer;
+import com.smartcredit.application.event.ApplicationSubmittedEvent;
 import com.smartcredit.application.exception.CustomerIdentityConflictException;
 import com.smartcredit.application.exception.ResourceNotFoundException;
+import com.smartcredit.application.kafka.ApplicationEventProducer;
 import com.smartcredit.application.repository.CreditApplicationRepository;
 import com.smartcredit.application.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +33,7 @@ public class ApplicationService {
 
     private final CustomerRepository customerRepository;
     private final CreditApplicationRepository creditApplicationRepository;
+    private final ApplicationEventProducer applicationEventProducer;
 
     @Transactional
     public ApplicationResponse submitApplication(ApplicationRequest request) {
@@ -53,6 +58,16 @@ public class ApplicationService {
 
         CreditApplication savedApplication = creditApplicationRepository.save(application);
 
+        ApplicationSubmittedEvent event = ApplicationSubmittedEvent.builder()
+                .applicationId(savedApplication.getApplicationId())
+                .customerId(customer.getId())
+                .annualSalary(customer.getAnnualSalary())
+                .existingCardCount(customer.getExistingCardCount())
+                .eventType(ApplicationSubmittedEvent.EVENT_TYPE)
+                .build();
+
+        publishAfterCommit(event);
+
         log.info(
                 "Submitted applicationId={} for customerId={} with status={}",
                 savedApplication.getApplicationId(),
@@ -65,6 +80,19 @@ public class ApplicationService {
                 .status(savedApplication.getStatus())
                 .message("Application submitted successfully")
                 .build();
+    }
+
+    private void publishAfterCommit(ApplicationSubmittedEvent event) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    applicationEventProducer.publishApplicationSubmitted(event);
+                }
+            });
+        } else {
+            applicationEventProducer.publishApplicationSubmitted(event);
+        }
     }
 
     @Transactional(readOnly = true)

@@ -19,6 +19,39 @@ Spring Boot microservice for the **Smart Credit Card Application & Management Sy
 | `JPA_DDL_AUTO` | `update` | Hibernate DDL mode for development |
 | `SHOW_SQL` | `false` | Log generated SQL statements |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka broker address |
+| `KAFKA_TOPIC_APPLICATION_SUBMITTED` | `application-submitted` | Topic for submitted application events |
+
+## Kafka Producer Setup & Event Contract
+Start a local single-node Kafka broker (Docker KRaft example):
+```powershell
+docker run --name smartcredit-kafka `
+  -p 9092:9092 `
+  -e KAFKA_NODE_ID=1 `
+  -e KAFKA_PROCESS_ROLES=broker,controller `
+  -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093 `
+  -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092 `
+  -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER `
+  -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT `
+  -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 `
+  -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 `
+  -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 `
+  -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 `
+  -e KAFKA_AUTO_CREATE_TOPICS_ENABLE=true `
+  -d apache/kafka:3.9.0
+```
+
+After a successful `POST /api/applications` commit, `ApplicationEventProducer` asynchronously publishes JSON (no Spring `__TypeId__` header) keyed by `applicationId` to `application-submitted`:
+```json
+{
+  "applicationId": "APP-1001ABCD",
+  "customerId": 101,
+  "annualSalary": 250000,
+  "existingCardCount": 0,
+  "eventType": "APPLICATION_SUBMITTED"
+}
+```
+
+> **Reliability Limitation:** PostgreSQL persistence and Kafka publishing are **not atomic** in this step (no Transactional Outbox table yet). The event is triggered in `afterCommit`, and publishing failures are logged as errors without falsely claiming delivery. If the broker is unreachable or the process crashes after DB commit, the event can be missed unless a Transactional Outbox or reconciliation job is added later.
 
 ## Build
 ```powershell

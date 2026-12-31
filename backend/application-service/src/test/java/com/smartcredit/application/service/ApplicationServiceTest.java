@@ -5,8 +5,10 @@ import com.smartcredit.application.dto.ApplicationRequest;
 import com.smartcredit.application.dto.ApplicationResponse;
 import com.smartcredit.application.entity.CreditApplication;
 import com.smartcredit.application.entity.Customer;
+import com.smartcredit.application.event.ApplicationSubmittedEvent;
 import com.smartcredit.application.exception.CustomerIdentityConflictException;
 import com.smartcredit.application.exception.ResourceNotFoundException;
+import com.smartcredit.application.kafka.ApplicationEventProducer;
 import com.smartcredit.application.repository.CreditApplicationRepository;
 import com.smartcredit.application.repository.CustomerRepository;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,9 @@ class ApplicationServiceTest {
     @Mock
     private CreditApplicationRepository creditApplicationRepository;
 
+    @Mock
+    private ApplicationEventProducer applicationEventProducer;
+
     @InjectMocks
     private ApplicationService applicationService;
 
@@ -70,6 +75,15 @@ class ApplicationServiceTest {
         verify(creditApplicationRepository).save(appCaptor.capture());
         assertThat(appCaptor.getValue().getStatus()).isEqualTo("PROCESSING");
         assertThat(appCaptor.getValue().getCustomerId()).isEqualTo(101L);
+
+        ArgumentCaptor<ApplicationSubmittedEvent> eventCaptor = ArgumentCaptor.forClass(ApplicationSubmittedEvent.class);
+        verify(applicationEventProducer).publishApplicationSubmitted(eventCaptor.capture());
+        ApplicationSubmittedEvent published = eventCaptor.getValue();
+        assertThat(published.getApplicationId()).isEqualTo(response.getApplicationId());
+        assertThat(published.getCustomerId()).isEqualTo(101L);
+        assertThat(published.getAnnualSalary()).isEqualByComparingTo("250000");
+        assertThat(published.getExistingCardCount()).isZero();
+        assertThat(published.getEventType()).isEqualTo(ApplicationSubmittedEvent.EVENT_TYPE);
     }
 
     @Test
@@ -93,6 +107,7 @@ class ApplicationServiceTest {
         ArgumentCaptor<CreditApplication> appCaptor = ArgumentCaptor.forClass(CreditApplication.class);
         verify(creditApplicationRepository).save(appCaptor.capture());
         assertThat(appCaptor.getValue().getCustomer()).isSameAs(existing);
+        verify(applicationEventProducer).publishApplicationSubmitted(any(ApplicationSubmittedEvent.class));
     }
 
     @Test
@@ -110,6 +125,7 @@ class ApplicationServiceTest {
 
         verify(customerRepository, never()).save(any(Customer.class));
         verify(creditApplicationRepository, never()).save(any(CreditApplication.class));
+        verify(applicationEventProducer, never()).publishApplicationSubmitted(any());
     }
 
     @Test
