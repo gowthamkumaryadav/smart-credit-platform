@@ -1,0 +1,65 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: credit-rating-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/credit_rating_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+    show-sql: ${SHOW_SQL:false}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP_ID:credit-rating-service-group}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.smartcredit.creditrating.event.ApplicationSubmittedEvent
+        spring.json.trusted.packages: "com.smartcredit.*"
+    listener:
+      ack-mode: record
+
+app:
+  kafka:
+    topics:
+      application-submitted: ${KAFKA_TOPIC_APPLICATION_SUBMITTED:application-submitted}
+      application-submitted-dlt: ${KAFKA_TOPIC_APPLICATION_SUBMITTED_DLT:application-submitted-dlt}
+      credit-score-calculated: ${KAFKA_TOPIC_CREDIT_SCORE_CALCULATED:credit-score-calculated}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: when_authorized
