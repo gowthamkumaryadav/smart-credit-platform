@@ -27,6 +27,13 @@ const featureNav = [
   { id: 'closing', label: 'Security', Icon: ShieldCheck }
 ]
 
+const heroPhrases = [
+  { text: 'applied in minutes.', stage: 0, target: 'pipeline' },
+  { text: 'scored instantly.', stage: 1, target: 'simulator' },
+  { text: 'tracked in real time.', stage: 1, target: 'pipeline' },
+  { text: 'protected by PIN.', stage: 2, target: 'pipeline' }
+]
+
 const deckCards = [
   { key: 'PEARL', label: 'Pearl', swatch: '#f3f4f2', limit: '₹40,000', score: '500', holder: 'SMART MEMBER', last4: '4820', tagline: 'Ceramic white flagship' },
   { key: 'PLATINUM', label: 'Graphite', swatch: '#222423', limit: '₹40,000', score: '500', holder: 'DEMO CUSTOMER', last4: '8241', tagline: 'Brushed matte titanium' },
@@ -272,10 +279,20 @@ export default function Home() {
   const [existingCards, setExistingCards] = useState(0)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [sceneTilt, setSceneTilt] = useState({ x: 0, y: 0 })
+  const [phraseIndex, setPhraseIndex] = useState(0)
+  const [pausePhrase, setPausePhrase] = useState(false)
 
   const heroRef = useRef(null)
   const sendTimerRef = useRef(null)
   const highlightTimerRef = useRef(null)
+
+  useEffect(() => {
+    if (pausePhrase) return
+    const timer = setInterval(() => {
+      setPhraseIndex(prev => (prev + 1) % heroPhrases.length)
+    }, 2800)
+    return () => clearInterval(timer)
+  }, [pausePhrase])
 
   useEffect(() => {
     const onScroll = () => {
@@ -400,13 +417,38 @@ export default function Home() {
             <ChevronRight size={13} className="lp-chip-arrow" />
           </button>
 
-          <h1 className="lp-headline">
-            <span className="lp-line"><span>Credit cards,</span></span>
-            <span className="lp-line lp-line-2">
-              <span><span className="lp-headline-accent">quietly</span> engineered</span>
+          <h1
+            className="lp-headline"
+            onMouseEnter={() => setPausePhrase(true)}
+            onMouseLeave={() => setPausePhrase(false)}
+          >
+            <span className="lp-line"><span>Your credit card,</span></span>
+            <span className="lp-rotator-window" aria-live="polite">
+              <button
+                type="button"
+                key={heroPhrases[phraseIndex].text}
+                className="lp-rotator-phrase"
+                onClick={() =>
+                  jumpToFeature(heroPhrases[phraseIndex].target, {
+                    stage: heroPhrases[phraseIndex].stage
+                  })
+                }
+              >
+                {heroPhrases[phraseIndex].text}
+              </button>
             </span>
-            <span className="lp-line lp-line-3"><span>for clarity.</span></span>
           </h1>
+          <div className="lp-rotator-dots" aria-hidden="true">
+            {heroPhrases.map((p, i) => (
+              <button
+                key={p.text}
+                type="button"
+                className={'lp-rotator-dot ' + (i === phraseIndex ? 'active' : '')}
+                onClick={() => setPhraseIndex(i)}
+                tabIndex={-1}
+              />
+            ))}
+          </div>
 
           <p className="lp-subcopy">
             Apply in under a minute, follow automated eligibility scoring in real time, and activate your card with one-time encrypted PIN setup.

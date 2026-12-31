@@ -45,6 +45,22 @@ public class VirtualCardGenerationService {
 
     @Transactional
     public VirtualCardResponse generateVirtualCard(GenerateVirtualCardRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Card generation request is required.");
+        }
+        if (request.getApplicationId() == null || request.getApplicationId().isBlank()) {
+            throw new IllegalArgumentException("applicationId is required.");
+        }
+        if (request.getCustomerId() == null || request.getCustomerId().isBlank()) {
+            throw new IllegalArgumentException("customerId is required.");
+        }
+        if (request.getCardHolderName() == null || request.getCardHolderName().isBlank()) {
+            throw new IllegalArgumentException("cardHolderName is required.");
+        }
+        if (request.getCreditLimit() == null || request.getCreditLimit().signum() <= 0) {
+            throw new IllegalArgumentException("creditLimit must be greater than zero.");
+        }
+
         String applicationId = request.getApplicationId().trim();
         Optional<VirtualCard> existing = virtualCardRepository.findByApplicationId(applicationId);
         if (existing.isPresent()) {

@@ -9,8 +9,9 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Surfaces */
@@ -344,9 +345,9 @@ h1, h2, h3 {
 
 .brand-name {
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   color: var(--ink);
 }
 
@@ -694,9 +695,9 @@ h1, h2, h3 {
 }
 
 .page-heading h1 {
-  font-size: clamp(25px, 2.6vw, 32px);
-  font-weight: 800;
-  letter-spacing: -0.032em;
+  font-size: clamp(25px, 2.5vw, 31px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
   line-height: 1.15;
   color: var(--ink);
 }
@@ -2972,19 +2973,32 @@ h1, h2, h3 {
   animation: pulseStatus 2.4s ease-out infinite;
 }
 
+@keyframes lpWordIn {
+  0% {
+    opacity: 0;
+    transform: translateY(62%);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
 .lp-headline {
   font-family: var(--font-display);
-  font-size: clamp(38px, 4.8vw, 60px);
-  font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -0.044em;
+  font-size: clamp(38px, 4.4vw, 56px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.036em;
   color: var(--ink);
 }
 
 .lp-line {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.04em;
+  padding-bottom: 0.06em;
 }
 
 .lp-line > span {
@@ -2992,30 +3006,52 @@ h1, h2, h3 {
   animation: lpLineReveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.lp-line-2 > span {
-  animation-delay: 0.1s;
+.lp-rotator-window {
+  display: block;
+  overflow: hidden;
+  min-height: 1.28em;
+  padding-bottom: 0.08em;
 }
 
-.lp-line-3 > span {
-  animation-delay: 0.2s;
-}
-
-.lp-headline-accent {
-  position: relative;
+.lp-rotator-phrase {
   display: inline-block;
+  text-align: left;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.12em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: var(--accent-text);
+  padding: 0 0.08em 0 0;
+  cursor: pointer;
+  animation: lpWordIn 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 0.18s ease;
 }
 
-.lp-headline-accent::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0.04em;
-  height: 0.08em;
+.lp-rotator-phrase:hover {
+  opacity: 0.8;
+}
+
+.lp-rotator-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.lp-rotator-dot {
+  width: 16px;
+  height: 3px;
   border-radius: 99px;
-  background: var(--accent-soft-border);
-  z-index: -1;
+  background: var(--line-strong);
+  padding: 0;
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+}
+
+.lp-rotator-dot.active {
+  width: 34px;
+  background: var(--accent-bright);
 }
 
 .lp-subcopy {
@@ -3070,9 +3106,9 @@ h1, h2, h3 {
 
 .lp-metric strong {
   font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -3446,9 +3482,9 @@ h1, h2, h3 {
 
 .lp-section-head h2 {
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.8vw, 34px);
-  font-weight: 800;
-  letter-spacing: -0.032em;
+  font-size: clamp(26px, 2.9vw, 36px);
+  font-weight: 550;
+  letter-spacing: -0.03em;
   line-height: 1.15;
   color: var(--ink);
 }
@@ -3831,8 +3867,8 @@ h1, h2, h3 {
 
 .lp-stage-copy h3 {
   font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.028em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   color: var(--ink);
 }
 
@@ -4039,9 +4075,9 @@ h1, h2, h3 {
 
 .lp-tier-limit strong {
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-size: 29px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
@@ -4129,10 +4165,10 @@ h1, h2, h3 {
 
 .lp-closing h2 {
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.8vw, 34px);
-  font-weight: 800;
-  letter-spacing: -0.032em;
-  line-height: 1.15;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.14;
   color: #ffffff;
 }
 

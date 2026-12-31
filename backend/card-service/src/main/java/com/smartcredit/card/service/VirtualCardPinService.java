@@ -37,6 +37,9 @@ public class VirtualCardPinService {
     @Transactional
     public PinSetupResponse setupPin(
             UUID cardId, String requestingCustomerId, SetupPinRequest request) {
+        if (cardId == null) {
+            throw new IllegalArgumentException("cardId is required.");
+        }
         if (requestingCustomerId == null || requestingCustomerId.isBlank()) {
             throw new UnauthorizedCardAccessException("Customer identity is required for PIN setup.");
         }
@@ -47,7 +50,7 @@ public class VirtualCardPinService {
         VirtualCard card = virtualCardRepository.findById(cardId)
                 .orElseThrow(() -> new CardNotFoundException("Virtual card not found with id: " + cardId));
 
-        if (!card.getCustomerId().equals(requestingCustomerId.trim())) {
+        if (card.getCustomerId() == null || !card.getCustomerId().equals(requestingCustomerId.trim())) {
             throw new UnauthorizedCardAccessException("You are not authorized to set a PIN for this card.");
         }
 
