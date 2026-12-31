@@ -139,3 +139,30 @@ Intended for internal microservice-to-microservice calls (such as Student 2's Ca
   "message": "Customer identity could not be verified"
 }
 ```
+
+## Standard Error Response Format
+`GlobalExceptionHandler` (`@RestControllerAdvice`) returns consistent JSON for all REST errors and never exposes stack traces, SQL details, or identity document numbers:
+```json
+{
+  "timestamp": "2026-12-31T06:50:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed for one or more fields",
+  "path": "/api/applications",
+  "validationErrors": {
+    "email": "Email must be a valid email address"
+  }
+}
+```
+
+| HTTP Status | Meaning |
+| :--- | :--- |
+| `400 Bad Request` | Bean validation failure, malformed JSON, invalid parameter type, or invalid business operation |
+| `404 Not Found` | Application, customer, or route not found |
+| `409 Conflict` | Customer identity mismatch on existing email or database integrity conflict |
+| `500 Internal Server Error` | Unexpected server error (details logged server-side only) |
+
+## Kafka Failure Handling & Known Reliability Limitations
+- **Producer (`ApplicationEventProducer`):** Triggered in `afterCommit` after PostgreSQL persistence. Both asynchronous broker failures and synchronous `KafkaTemplate.send(...)` exceptions are logged as `ERROR` and returned via a failed `CompletableFuture` (never swallowed or falsely reported as delivered).
+- **Consumer (`CardDecisionConsumer` / `KafkaConfig`):** Uses `enable-auto-commit=false`, `ack-mode=record`, and `ErrorHandlingDeserializer`. `IllegalArgumentException` and deserialization failures route directly to `card-decision-completed-dlt` without unnecessary retries; transient errors retry twice (1-second fixed backoff) before routing to the DLT.
+- **Transactional Outbox Limitation & Recovery:** PostgreSQL commit and Kafka publishing are not atomic without a Transactional Outbox table. If the broker is down or the process crashes after commit, applications remain in `PROCESSING` until a recovery/reconciliation job republishes missing `application-submitted` events (or a Transactional Outbox table and poller are added in a future enhancement).
