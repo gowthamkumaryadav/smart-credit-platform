@@ -19,6 +19,7 @@ Incoming request paths are preserved verbatim (no prefix stripping or rewriting)
 | `application-service` | `/api/applications/**` | `APPLICATION_SERVICE_URL` | `http://localhost:8081` |
 | `internal-customer-service` | `/internal/customers/**` | `APPLICATION_SERVICE_URL` | `http://localhost:8081` |
 | `card-service` | `/api/cards/**` | `CARD_SERVICE_URL` | `http://localhost:8083` |
+| `card-service-v1` | `/api/v1/cards/**` | `CARD_SERVICE_URL` | `http://localhost:8083` |
 
 ## CORS Configuration
 Configured centrally via `spring.cloud.gateway.globalcors`:

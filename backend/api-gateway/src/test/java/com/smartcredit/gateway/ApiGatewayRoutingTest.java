@@ -35,6 +35,8 @@ class ApiGatewayRoutingTest {
         cardStubServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         cardStubServer.createContext("/api/cards", exchange ->
                 respondWithMetadata(exchange, "card-service"));
+        cardStubServer.createContext("/api/v1/cards", exchange ->
+                respondWithMetadata(exchange, "card-service-v1"));
         cardStubServer.start();
 
         int appPort = applicationStubServer.getAddress().getPort();
@@ -107,6 +109,37 @@ class ApiGatewayRoutingTest {
     }
 
     @Test
+    void routesCardServiceV1EndpointsPreservingPathAndCustomerHeader() {
+        String cardId = "11111111-1111-1111-1111-111111111111";
+
+        webTestClient.post()
+                .uri("/api/v1/cards/" + cardId + "/activate")
+                .header("X-Customer-Id", "101")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"pin\":\"1234\"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.service").isEqualTo("card-service-v1")
+                .jsonPath("$.method").isEqualTo("POST")
+                .jsonPath("$.path").isEqualTo("/api/v1/cards/" + cardId + "/activate")
+                .jsonPath("$.customerIdHeader").isEqualTo("101");
+
+        webTestClient.post()
+                .uri("/api/v1/cards/" + cardId + "/pin")
+                .header("X-Customer-Id", "101")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"pin\":\"5678\"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.service").isEqualTo("card-service-v1")
+                .jsonPath("$.method").isEqualTo("POST")
+                .jsonPath("$.path").isEqualTo("/api/v1/cards/" + cardId + "/pin")
+                .jsonPath("$.customerIdHeader").isEqualTo("101");
+    }
+
+    @Test
     void unknownPathIsNotRouted() {
         webTestClient.get()
                 .uri("/api/unknown/resource")
@@ -154,9 +187,11 @@ class ApiGatewayRoutingTest {
     private static void respondWithMetadata(HttpExchange exchange, String serviceName) throws IOException {
         // Consume request body to ensure forwarding completes cleanly
         exchange.getRequestBody().readAllBytes();
+        String customerIdHeader = exchange.getRequestHeaders().getFirst("X-Customer-Id");
         String json = "{\"service\":\"" + serviceName
                 + "\",\"method\":\"" + exchange.getRequestMethod()
-                + "\",\"path\":\"" + exchange.getRequestURI().getPath() + "\"}";
+                + "\",\"path\":\"" + exchange.getRequestURI().getPath()
+                + "\",\"customerIdHeader\":\"" + (customerIdHeader != null ? customerIdHeader : "") + "\"}";
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(200, bytes.length);

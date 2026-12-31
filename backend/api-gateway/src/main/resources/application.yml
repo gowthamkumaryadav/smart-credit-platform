@@ -52,6 +52,11 @@ spring:
           predicates:
             - Path=/api/cards/**
 
+        - id: card-service-v1
+          uri: ${CARD_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/cards/**
+
 management:
   endpoints:
     web:
