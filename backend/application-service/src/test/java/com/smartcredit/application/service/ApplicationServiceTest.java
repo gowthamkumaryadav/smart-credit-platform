@@ -6,6 +6,7 @@ import com.smartcredit.application.dto.ApplicationResponse;
 import com.smartcredit.application.entity.CreditApplication;
 import com.smartcredit.application.entity.Customer;
 import com.smartcredit.application.event.ApplicationSubmittedEvent;
+import com.smartcredit.application.event.CardDecisionCompletedEvent;
 import com.smartcredit.application.exception.CustomerIdentityConflictException;
 import com.smartcredit.application.exception.ResourceNotFoundException;
 import com.smartcredit.application.kafka.ApplicationEventProducer;
@@ -229,6 +230,187 @@ class ApplicationServiceTest {
                 .getApplicationsByCustomerEmail("gowtham@example.com");
 
         assertThat(responses).isEmpty();
+    }
+
+    @Test
+    void processCardDecision_Approved_UpdatesApplicationAndTimestamp() {
+        CreditApplication app = processingApplication();
+        LocalDateTime previousUpdatedAt = app.getUpdatedAt();
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(app));
+
+        CardDecisionCompletedEvent event = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("APPROVED")
+                .creditScore(500)
+                .cardType("PLATINUM")
+                .creditLimit(new BigDecimal("40000"))
+                .build();
+
+        applicationService.processCardDecision(event);
+
+        assertThat(app.getStatus()).isEqualTo("APPROVED");
+        assertThat(app.getCreditScore()).isEqualTo(500);
+        assertThat(app.getCardType()).isEqualTo("PLATINUM");
+        assertThat(app.getCreditLimit()).isEqualByComparingTo("40000");
+        assertThat(app.getUpdatedAt()).isAfter(previousUpdatedAt);
+        verify(creditApplicationRepository).save(app);
+    }
+
+    @Test
+    void processCardDecision_Rejected_UpdatesStatusAndScore() {
+        CreditApplication app = processingApplication();
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(app));
+
+        CardDecisionCompletedEvent event = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("REJECTED")
+                .creditScore(320)
+                .build();
+
+        applicationService.processCardDecision(event);
+
+        assertThat(app.getStatus()).isEqualTo("REJECTED");
+        assertThat(app.getCreditScore()).isEqualTo(320);
+        assertThat(app.getCardType()).isNull();
+        assertThat(app.getCreditLimit()).isNull();
+        verify(creditApplicationRepository).save(app);
+    }
+
+    @Test
+    void processCardDecision_DocumentsRequired_UpdatesAndAllowsLaterApproval() {
+        CreditApplication app = processingApplication();
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(app));
+
+        CardDecisionCompletedEvent docsEvent = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("DOCUMENTS_REQUIRED")
+                .creditScore(460)
+                .build();
+        applicationService.processCardDecision(docsEvent);
+        assertThat(app.getStatus()).isEqualTo("DOCUMENTS_REQUIRED");
+
+        CardDecisionCompletedEvent approvalEvent = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("APPROVED")
+                .creditScore(520)
+                .cardType("GOLD")
+                .creditLimit(new BigDecimal("25000"))
+                .build();
+        applicationService.processCardDecision(approvalEvent);
+        assertThat(app.getStatus()).isEqualTo("APPROVED");
+        assertThat(app.getCardType()).isEqualTo("GOLD");
+    }
+
+    @Test
+    void processCardDecision_UnknownApplicationId_ThrowsNotFound() {
+        when(creditApplicationRepository.findByApplicationId("APP-UNKNOWN"))
+                .thenReturn(Optional.empty());
+
+        CardDecisionCompletedEvent event = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-UNKNOWN")
+                .status("APPROVED")
+                .build();
+
+        assertThatThrownBy(() -> applicationService.processCardDecision(event))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("APP-UNKNOWN");
+
+        verify(creditApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void processCardDecision_InvalidStatus_ThrowsIllegalArgumentException() {
+        CardDecisionCompletedEvent invalid = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("UNKNOWN")
+                .build();
+
+        assertThatThrownBy(() -> applicationService.processCardDecision(invalid))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported card decision status");
+
+        CardDecisionCompletedEvent regression = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("PROCESSING")
+                .build();
+
+        assertThatThrownBy(() -> applicationService.processCardDecision(regression))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported card decision status");
+
+        verify(creditApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void processCardDecision_DuplicateEvent_IsIdempotentNoOp() {
+        CreditApplication app = sampleApplication(sampleCustomer());
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(app));
+
+        CardDecisionCompletedEvent duplicate = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("APPROVED")
+                .creditScore(500)
+                .cardType("PLATINUM")
+                .creditLimit(new BigDecimal("40000"))
+                .build();
+
+        applicationService.processCardDecision(duplicate);
+
+        verify(creditApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void processCardDecision_ConflictingReplayOnTerminalStatus_IsIgnored() {
+        CreditApplication app = sampleApplication(sampleCustomer());
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(app));
+
+        CardDecisionCompletedEvent conflicting = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("REJECTED")
+                .creditScore(250)
+                .build();
+
+        applicationService.processCardDecision(conflicting);
+
+        assertThat(app.getStatus()).isEqualTo("APPROVED");
+        assertThat(app.getCreditScore()).isEqualTo(500);
+        assertThat(app.getCardType()).isEqualTo("PLATINUM");
+        verify(creditApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void processCardDecision_RepositoryFailure_PropagatesException() {
+        CreditApplication app = processingApplication();
+        when(creditApplicationRepository.findByApplicationId("APP-1001ABCD"))
+                .thenReturn(Optional.of(app));
+        when(creditApplicationRepository.save(any(CreditApplication.class)))
+                .thenThrow(new RuntimeException("DB write failed"));
+
+        CardDecisionCompletedEvent event = CardDecisionCompletedEvent.builder()
+                .applicationId("APP-1001ABCD")
+                .status("FAILED")
+                .build();
+
+        assertThatThrownBy(() -> applicationService.processCardDecision(event))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("DB write failed");
+    }
+
+    private CreditApplication processingApplication() {
+        LocalDateTime earlier = LocalDateTime.of(2026, 12, 30, 10, 0);
+        return CreditApplication.builder()
+                .id(1L)
+                .applicationId("APP-1001ABCD")
+                .customer(sampleCustomer())
+                .status("PROCESSING")
+                .createdAt(earlier)
+                .updatedAt(earlier)
+                .build();
     }
 
     private CreditApplication sampleApplication(Customer customer) {

@@ -20,6 +20,9 @@ Spring Boot microservice for the **Smart Credit Card Application & Management Sy
 | `SHOW_SQL` | `false` | Log generated SQL statements |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka broker address |
 | `KAFKA_TOPIC_APPLICATION_SUBMITTED` | `application-submitted` | Topic for submitted application events |
+| `KAFKA_CONSUMER_GROUP_ID` | `application-service-group` | Consumer group ID |
+| `KAFKA_TOPIC_CARD_DECISION` | `card-decision-completed` | Topic for card decision events |
+| `KAFKA_TOPIC_CARD_DECISION_DLT` | `card-decision-completed-dlt` | Dead letter topic for failed records |
 
 ## Kafka Producer Setup & Event Contract
 Start a local single-node Kafka broker (Docker KRaft example):
@@ -52,6 +55,26 @@ After a successful `POST /api/applications` commit, `ApplicationEventProducer` a
 ```
 
 > **Reliability Limitation:** PostgreSQL persistence and Kafka publishing are **not atomic** in this step (no Transactional Outbox table yet). The event is triggered in `afterCommit`, and publishing failures are logged as errors without falsely claiming delivery. If the broker is unreachable or the process crashes after DB commit, the event can be missed unless a Transactional Outbox or reconciliation job is added later.
+
+## Kafka Consumer & Decision Event Contract
+`CardDecisionConsumer` listens to `card-decision-completed` (group `application-service-group`) and deserializes plain JSON directly into `CardDecisionCompletedEvent` without requiring shared Java package names or `__TypeId__` headers (`spring.json.use.type.headers=false`).
+
+Expected JSON payload (allowed decision statuses: `APPROVED`, `DOCUMENTS_REQUIRED`, `REJECTED`, `FAILED`):
+```json
+{
+  "applicationId": "APP-1001ABCD",
+  "status": "APPROVED",
+  "creditScore": 500,
+  "cardType": "PLATINUM",
+  "creditLimit": 40000
+}
+```
+
+### Idempotency & Error Handling
+- **Exact duplicate events** (same status, creditScore, cardType, creditLimit) are ignored cleanly without mutating the database.
+- **Conflicting replays** against terminal statuses (`APPROVED`, `REJECTED`, `FAILED`) are logged as warnings and ignored so completed decisions are never corrupted.
+- **Valid progression:** `PROCESSING` can transition to any decision status; `DOCUMENTS_REQUIRED` can transition to `APPROVED`, `REJECTED`, or `FAILED`.
+- **Retries & DLT:** `enable-auto-commit=false` and `ack-mode=record` ensure failed records are not acknowledged as successful. `ErrorHandlingDeserializer` wraps JSON deserialization, and `DefaultErrorHandler` retries transient failures 2 times (1-second fixed backoff) before routing unrecoverable records to `card-decision-completed-dlt`. `IllegalArgumentException` (invalid status/payload) fails fast directly to the DLT.
 
 ## Build
 ```powershell

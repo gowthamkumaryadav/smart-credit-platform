@@ -33,11 +33,27 @@ spring:
       properties:
         enable.idempotence: true
         spring.json.add.type.headers: false
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP_ID:application-service-group}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.smartcredit.application.event.CardDecisionCompletedEvent
+        spring.json.trusted.packages: "com.smartcredit.*"
+    listener:
+      ack-mode: record
 
 app:
   kafka:
     topics:
       application-submitted: ${KAFKA_TOPIC_APPLICATION_SUBMITTED:application-submitted}
+      card-decision-completed: ${KAFKA_TOPIC_CARD_DECISION:card-decision-completed}
+      card-decision-dlt: ${KAFKA_TOPIC_CARD_DECISION_DLT:card-decision-completed-dlt}
 
 management:
   endpoints:
