@@ -70,6 +70,25 @@ public class VirtualCard {
     @Column(name = "pin_hash", length = 100)
     private String pinHash;
 
+    /**
+     * Securely stored BCrypt hash of the one-time initial PIN. Cleared once first-time PIN change completes.
+     */
+    @JsonIgnore
+    @Column(name = "initial_pin_hash", length = 100)
+    private String initialPinHash;
+
+    @Column(name = "credentials_claimed", nullable = false)
+    private boolean credentialsClaimed = false;
+
+    @Column(name = "credentials_claimed_at")
+    private Instant credentialsClaimedAt;
+
+    @Column(name = "pin_changed", nullable = false)
+    private boolean pinChanged = false;
+
+    @Column(name = "pin_changed_at")
+    private Instant pinChangedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -166,6 +185,46 @@ public class VirtualCard {
         this.pinHash = pinHash;
     }
 
+    public String getInitialPinHash() {
+        return initialPinHash;
+    }
+
+    public void setInitialPinHash(String initialPinHash) {
+        this.initialPinHash = initialPinHash;
+    }
+
+    public boolean isCredentialsClaimed() {
+        return credentialsClaimed;
+    }
+
+    public void setCredentialsClaimed(boolean credentialsClaimed) {
+        this.credentialsClaimed = credentialsClaimed;
+    }
+
+    public Instant getCredentialsClaimedAt() {
+        return credentialsClaimedAt;
+    }
+
+    public void setCredentialsClaimedAt(Instant credentialsClaimedAt) {
+        this.credentialsClaimedAt = credentialsClaimedAt;
+    }
+
+    public boolean isPinChanged() {
+        return pinChanged;
+    }
+
+    public void setPinChanged(boolean pinChanged) {
+        this.pinChanged = pinChanged;
+    }
+
+    public Instant getPinChangedAt() {
+        return pinChangedAt;
+    }
+
+    public void setPinChangedAt(Instant pinChangedAt) {
+        this.pinChangedAt = pinChangedAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -187,6 +246,8 @@ public class VirtualCard {
                 ", creditLimit=" + creditLimit +
                 ", cardStatus=" + cardStatus +
                 ", pinSet=" + (pinHash != null) +
+                ", credentialsClaimed=" + credentialsClaimed +
+                ", pinChanged=" + pinChanged +
                 ", createdAt=" + createdAt +
                 '}';
     }

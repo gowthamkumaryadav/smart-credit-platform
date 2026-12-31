@@ -1,6 +1,8 @@
 package com.smartcredit.card.client;
 
 import com.smartcredit.card.dto.ApplicationCustomerDetails;
+import com.smartcredit.card.dto.IdentityVerificationRequest;
+import com.smartcredit.card.dto.IdentityVerificationResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,5 +52,34 @@ public class ApplicationServiceClient {
         }
 
         return details;
+    }
+
+    public IdentityVerificationResponse verifyCustomerIdentity(IdentityVerificationRequest request) {
+        if (request == null
+                || request.getEmail() == null || request.getEmail().isBlank()
+                || request.getIdentityDocumentType() == null || request.getIdentityDocumentType().isBlank()
+                || request.getIdentityDocumentNumber() == null || request.getIdentityDocumentNumber().isBlank()) {
+            throw new IllegalArgumentException(
+                    "email, identityDocumentType, and identityDocumentNumber are required for identity verification."
+            );
+        }
+
+        URI uri = UriComponentsBuilder.fromHttpUrl(baseUrl)
+                .pathSegment("internal", "customers", "verify")
+                .build()
+                .encode()
+                .toUri();
+
+        log.info("Verifying customer identity via Application Service for documentType={}",
+                request.getIdentityDocumentType());
+        IdentityVerificationResponse response = restTemplate.postForObject(
+                uri, request, IdentityVerificationResponse.class
+        );
+
+        if (response == null) {
+            throw new IllegalStateException("Application Service returned an empty identity verification response.");
+        }
+
+        return response;
     }
 }
