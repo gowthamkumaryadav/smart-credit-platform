@@ -17,6 +17,41 @@ spring:
     open-in-view: false
     show-sql: false
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP_ID:card-service-group}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.smartcredit.card.event.CreditScoreCalculatedEvent
+        spring.json.trusted.packages: "com.smartcredit.*"
+    listener:
+      ack-mode: record
+
 app:
   security:
     bcrypt-strength: ${BCRYPT_STRENGTH:10}
+  kafka:
+    publish-timeout-seconds: ${KAFKA_PUBLISH_TIMEOUT_SECONDS:10}
+    topics:
+      credit-score-calculated: ${KAFKA_TOPIC_CREDIT_SCORE_CALCULATED:credit-score-calculated}
+      credit-score-calculated-dlt: ${KAFKA_TOPIC_CREDIT_SCORE_CALCULATED_DLT:credit-score-calculated-dlt}
+      card-decision-completed: ${KAFKA_TOPIC_CARD_DECISION:card-decision-completed}
+  application-service:
+    base-url: ${APPLICATION_SERVICE_URL:http://localhost:8081}
+    connect-timeout-ms: ${APPLICATION_SERVICE_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${APPLICATION_SERVICE_READ_TIMEOUT_MS:5000}
