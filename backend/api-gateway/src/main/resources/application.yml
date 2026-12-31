@@ -12,6 +12,46 @@ spring:
         locator:
           enabled: false
 
+      httpclient:
+        connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:3000}
+        response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:10s}
+
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders:
+              - "*"
+            allowCredentials: true
+            maxAge: 3600
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+
+      routes:
+        - id: application-service
+          uri: ${APPLICATION_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/applications/**
+
+        - id: internal-customer-service
+          uri: ${APPLICATION_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/internal/customers/**
+
+        - id: card-service
+          uri: ${CARD_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/cards/**
+
 management:
   endpoints:
     web:
