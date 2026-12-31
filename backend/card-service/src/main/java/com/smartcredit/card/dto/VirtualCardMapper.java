@@ -42,6 +42,7 @@ public class VirtualCardMapper {
         response.setExpiryDate(card.getExpiryDate());
         response.setCreditLimit(card.getCreditLimit());
         response.setCardStatus(card.getCardStatus());
+        response.setPinSet(card.getPinHash() != null);
         response.setCreatedAt(card.getCreatedAt());
         return response;
     }

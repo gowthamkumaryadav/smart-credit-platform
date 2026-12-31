@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Safe response DTO for VirtualCard. Intentionally excludes raw and hashed cardNumber.
+ * Safe response DTO for VirtualCard. Intentionally excludes raw and hashed cardNumber and pinHash.
  */
 public class VirtualCardResponse {
 
@@ -20,6 +20,7 @@ public class VirtualCardResponse {
     private LocalDate expiryDate;
     private BigDecimal creditLimit;
     private CardStatus cardStatus;
+    private boolean pinSet;
     private Instant createdAt;
 
     public VirtualCardResponse() {
@@ -87,6 +88,14 @@ public class VirtualCardResponse {
 
     public void setCardStatus(CardStatus cardStatus) {
         this.cardStatus = cardStatus;
+    }
+
+    public boolean isPinSet() {
+        return pinSet;
+    }
+
+    public void setPinSet(boolean pinSet) {
+        this.pinSet = pinSet;
     }
 
     public Instant getCreatedAt() {

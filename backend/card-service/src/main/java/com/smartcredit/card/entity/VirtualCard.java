@@ -63,6 +63,13 @@ public class VirtualCard {
     @Column(name = "card_status", nullable = false, length = 20)
     private CardStatus cardStatus = CardStatus.INACTIVE;
 
+    /**
+     * Securely stored BCrypt hash of the 4-digit card PIN. Never persist or expose plaintext values.
+     */
+    @JsonIgnore
+    @Column(name = "pin_hash", length = 100)
+    private String pinHash;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -151,6 +158,14 @@ public class VirtualCard {
         this.cardStatus = cardStatus;
     }
 
+    public String getPinHash() {
+        return pinHash;
+    }
+
+    public void setPinHash(String pinHash) {
+        this.pinHash = pinHash;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -171,6 +186,7 @@ public class VirtualCard {
                 ", expiryDate=" + expiryDate +
                 ", creditLimit=" + creditLimit +
                 ", cardStatus=" + cardStatus +
+                ", pinSet=" + (pinHash != null) +
                 ", createdAt=" + createdAt +
                 '}';
     }
