@@ -38,6 +38,9 @@ public class VirtualCardActivationService {
     @Transactional
     public CardActivationResponse activateCard(
             UUID cardId, String requestingCustomerId, ActivateCardRequest request) {
+        if (cardId == null) {
+            throw new IllegalArgumentException("cardId is required.");
+        }
         if (requestingCustomerId == null || requestingCustomerId.isBlank()) {
             throw new UnauthorizedCardAccessException("Customer identity is required for card activation.");
         }
@@ -48,7 +51,7 @@ public class VirtualCardActivationService {
         VirtualCard card = virtualCardRepository.findById(cardId)
                 .orElseThrow(() -> new CardNotFoundException("Virtual card not found with id: " + cardId));
 
-        if (!card.getCustomerId().equals(requestingCustomerId.trim())) {
+        if (card.getCustomerId() == null || !card.getCustomerId().equals(requestingCustomerId.trim())) {
             throw new UnauthorizedCardAccessException("You are not authorized to activate this card.");
         }
 

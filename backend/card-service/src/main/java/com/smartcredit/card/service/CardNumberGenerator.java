@@ -28,6 +28,9 @@ public class CardNumberGenerator {
     }
 
     public String maskCardNumber(String rawCardNumber) {
+        if (rawCardNumber == null || rawCardNumber.length() < 4) {
+            throw new IllegalArgumentException("Card number must contain at least 4 digits to mask.");
+        }
         String lastFour = rawCardNumber.substring(rawCardNumber.length() - 4);
         return "XXXX-XXXX-XXXX-" + lastFour;
     }
