@@ -106,3 +106,36 @@ KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 ```text
 GET http://localhost:8081/actuator/health
 ```
+
+## Internal Customer Identity Verification API
+Intended for internal microservice-to-microservice calls (such as Student 2's Card Service). Kept separate from public `/api/applications` endpoints.
+
+- **Endpoint:** `POST /internal/customers/verify`
+- **Status Codes:** `200 OK` for both verified and non-matching/unknown customers; `400 Bad Request` for missing/invalid request fields.
+- **Privacy:** Never returns `identityDocumentNumber` and omits `customerId` when `verified` is `false`.
+
+**Request Example:**
+```json
+{
+  "email": "gowtham@example.com",
+  "identityDocumentType": "PASSPORT",
+  "identityDocumentNumber": "DEMO12345"
+}
+```
+
+**Response Example (`verified = true`):**
+```json
+{
+  "verified": true,
+  "customerId": 101,
+  "message": "Customer identity verified successfully"
+}
+```
+
+**Response Example (`verified = false`):**
+```json
+{
+  "verified": false,
+  "message": "Customer identity could not be verified"
+}
+```
